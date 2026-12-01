@@ -7,8 +7,13 @@ inputs:
     required: false
     default: "false"
   node-version:
-    description: Node.js version (e.g. lts/*).
-    required: true
+    description: Node.js version (e.g. lts/*). Overrides node-version-file.
+    required: false
+    default: ""
+  node-version-file:
+    description: File holding the Node.js version (.nvmrc when empty).
+    required: false
+    default: ""
 
 outputs:
   cache-hit:
@@ -18,6 +23,13 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Setup Node.js
+      id: node
+      uses: ./.github/actions/setup-node-version
+      with:
+        node-version: ${{ inputs.node-version }}
+        node-version-file: ${{ inputs.node-version-file }}
+
     # The root node_modules belongs to the standard node-setup-cache /
     # node-restore-cache; these are the two other packages the jobs need.
     - name: Restore app dependencies cache
@@ -27,12 +39,7 @@ runs:
         path: |
           ui-src/node_modules
           dev/node_modules
-        key: app-deps-${{ runner.os }}-${{ inputs.node-version }}-${{ hashFiles('ui-src/package.json', 'ui-src/package-lock.json', 'dev/package.json', 'dev/package-lock.json') }}
-
-    - name: Setup Node.js
-      uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-      with:
-        node-version: ${{ inputs.node-version }}
+        key: app-deps-${{ runner.os }}-node${{ steps.node.outputs.node-major }}-${{ hashFiles('ui-src/package.json', 'ui-src/package-lock.json', 'dev/package.json', 'dev/package-lock.json') }}
 
     - name: Install app dependencies
       if: ${{ steps.cache.outputs.cache-hit != 'true' }}
